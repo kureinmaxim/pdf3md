@@ -1,7 +1,7 @@
 ; Inno Setup script for PDF3MD
 
 [Setup]
-#define AppVersion "1.1.1"
+#define AppVersion "1.1.2"
 AppName=PDF3MD
 AppVersion={#AppVersion}
 DefaultDirName=C:\Project\pdf3md

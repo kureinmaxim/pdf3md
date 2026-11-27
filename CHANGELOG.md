@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2 — 2026-11-28
+
+### Added
+- Markdown → Word: the editor and the preview scroll together in both directions, anchored to Markdown blocks (headings, paragraphs, lists, tables, code, images), so the same place stays in view in long documents and while typing. The same sync works in the Split view of conversion results. A "Sync scroll" switch in the preview header turns it off; the choice is remembered.
+
 ## 1.1.1 — 2026-11-27
 
 ### Added
