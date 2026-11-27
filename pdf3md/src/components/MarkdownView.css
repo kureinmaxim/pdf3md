@@ -5,8 +5,16 @@
   overflow-wrap: anywhere;
 }
 
-.md-view > :first-child {
+.md-view > :first-child,
+.md-view > .md-anchor:first-child + * {
   margin-top: 0;
+}
+
+/* Zero-size markers before each block (scroll sync anchors) */
+.md-anchor {
+  height: 0;
+  margin: 0;
+  padding: 0;
 }
 
 .md-view > :last-child {

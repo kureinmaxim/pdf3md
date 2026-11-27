@@ -1,10 +1,12 @@
 // Markdown → Word: editor with live preview, profile choice and .docx download.
-import { useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import MarkdownView from './MarkdownView'
 import ProfileSelector from './ProfileSelector'
 import { toast } from './Toaster'
 import { useStoredState } from '../lib/hooks'
+import { renderMarkdown } from '../lib/markdown'
+import useSyncScroll, { sourceMarkerOffsets } from '../lib/useSyncScroll'
 import { downloadBlob } from '../lib/format'
 import { getBackendUrl } from '../api/profileApi'
 import './MarkdownToWord.css'
@@ -31,6 +33,44 @@ export default function MarkdownToWord({ profilesVersion, onManageProfiles }) {
   const [converting, setConverting] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef(null)
+  const editorRef = useRef(null)
+  const previewRef = useRef(null)
+  const mirrorRef = useRef(null)
+  const [syncScroll, setSyncScroll] = useStoredState('pdf3md-sync-scroll', true, (v) => typeof v === 'boolean')
+
+  // One lexer pass gives both the preview HTML (with block anchors) and the
+  // block offsets used to place markers in the hidden editor mirror.
+  const rendered = useMemo(() => renderMarkdown(text, { anchors: true }), [text])
+  const mirrorContent = useMemo(() => {
+    const { source, blocks } = rendered
+    const out = []
+    let last = 0
+    blocks.forEach((b, i) => {
+      out.push(source.slice(last, b.start))
+      out.push(<span key={i} data-src-block={i} />)
+      last = b.start
+    })
+    out.push(source.slice(last) + '\n')
+    return out
+  }, [rendered])
+
+  // Content y of each block in the textarea, measured on a mirror element that
+  // wraps text exactly like the textarea (same font, padding and width).
+  const getSourceOffsets = useCallback(() => {
+    const ta = editorRef.current
+    const mirror = mirrorRef.current
+    if (!ta || !mirror) return []
+    mirror.style.width = `${ta.clientWidth}px`
+    return sourceMarkerOffsets(mirror, null, true)
+  }, [])
+
+  useSyncScroll({
+    enabled: syncScroll && Boolean(text.trim()),
+    sourceRef: editorRef,
+    previewRef,
+    getSourceOffsets,
+    contentKey: rendered,
+  })
 
   const loadFile = async (file) => {
     if (!file) return
@@ -154,7 +194,11 @@ export default function MarkdownToWord({ profilesVersion, onManageProfiles }) {
             <span>Markdown</span>
             <span className="m2w-count">{words.toLocaleString()} words</span>
           </div>
+          <div ref={mirrorRef} className="m2w-editor m2w-mirror" aria-hidden="true">
+            {mirrorContent}
+          </div>
           <textarea
+            ref={editorRef}
             className="m2w-editor"
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -168,10 +212,18 @@ export default function MarkdownToWord({ profilesVersion, onManageProfiles }) {
         <div className="m2w-pane card">
           <div className="m2w-pane-head">
             <span>Preview</span>
+            <label className="m2w-sync" title="Scroll the editor and the preview together">
+              <input
+                type="checkbox"
+                checked={syncScroll}
+                onChange={(e) => setSyncScroll(e.target.checked)}
+              />
+              Sync scroll
+            </label>
           </div>
-          <div className="m2w-preview" tabIndex={0} aria-label="Preview">
+          <div ref={previewRef} className="m2w-preview" tabIndex={0} aria-label="Preview">
             {text.trim() ? (
-              <MarkdownView markdown={text} />
+              <MarkdownView html={rendered.html} />
             ) : (
               <div className="m2w-empty">
                 <Icon name="docText" />

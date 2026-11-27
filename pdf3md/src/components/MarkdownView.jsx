@@ -1,30 +1,20 @@
 // Renders Markdown as sanitized HTML (marked + DOMPurify).
+// With `anchors`, each top-level block is preceded by an invisible
+// <div class="md-anchor" data-block="i"> used for scroll sync.
 import { useMemo } from 'react'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderMarkdown } from '../lib/markdown'
 import './MarkdownView.css'
 
-marked.setOptions({ gfm: true, breaks: false })
-
-// Open links from converted documents in a new tab, safely.
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A' && node.getAttribute('href')) {
-    node.setAttribute('target', '_blank')
-    node.setAttribute('rel', 'noopener noreferrer')
-  }
-})
-
-export default function MarkdownView({ markdown, className = '' }) {
-  const html = useMemo(() => {
-    if (!markdown) return ''
-    const raw = marked.parse(markdown, { async: false })
-    return DOMPurify.sanitize(raw, { USE_PROFILES: { html: true } })
-  }, [markdown])
+export default function MarkdownView({ markdown, html: prerendered, anchors = false, className = '' }) {
+  const html = useMemo(
+    () => prerendered ?? renderMarkdown(markdown, { anchors }).html,
+    [prerendered, markdown, anchors]
+  )
 
   return (
     <div
       className={`md-view ${className}`}
-      // Content is sanitized by DOMPurify above.
+      // Content is sanitized by DOMPurify in renderMarkdown.
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )

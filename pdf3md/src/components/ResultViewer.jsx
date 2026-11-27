@@ -1,9 +1,11 @@
 // Shows a converted Markdown document: preview / raw / split + copy & download.
-import { useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icons'
 import MarkdownView from './MarkdownView'
 import { toast } from './Toaster'
 import { useStoredState } from '../lib/hooks'
+import { renderMarkdown } from '../lib/markdown'
+import useSyncScroll, { sourceMarkerOffsets } from '../lib/useSyncScroll'
 import { copyText, downloadBlob, formatBytes, markdownFilename } from '../lib/format'
 import './ResultViewer.css'
 
@@ -19,6 +21,39 @@ export default function ResultViewer({ result, onClose }) {
   )
   const [copied, setCopied] = useState(false)
   const { markdown = '', filename, pageCount, fileSize } = result
+  const rawRef = useRef(null)
+  const previewRef = useRef(null)
+  const split = view === 'split'
+
+  // In split view the raw pane carries zero-width markers at each block start
+  // and the preview carries matching anchors, so both scroll together.
+  const rendered = useMemo(
+    () => (split ? renderMarkdown(markdown, { anchors: true }) : null),
+    [split, markdown]
+  )
+  const rawContent = useMemo(() => {
+    if (!rendered) return markdown
+    const out = []
+    let last = 0
+    rendered.blocks.forEach((b, i) => {
+      out.push(rendered.source.slice(last, b.start))
+      out.push(<span key={i} data-src-block={i} />)
+      last = b.start
+    })
+    out.push(rendered.source.slice(last))
+    return out
+  }, [rendered, markdown])
+  const getSourceOffsets = useCallback(
+    () => sourceMarkerOffsets(rawRef.current, rawRef.current),
+    []
+  )
+  useSyncScroll({
+    enabled: split,
+    sourceRef: rawRef,
+    previewRef,
+    getSourceOffsets,
+    contentKey: rendered,
+  })
 
   const handleCopy = async () => {
     try {
@@ -101,13 +136,13 @@ export default function ResultViewer({ result, onClose }) {
 
       <div className={`result-body view-${view}`}>
         {(view === 'raw' || view === 'split') && (
-          <pre className="result-raw" tabIndex={0} aria-label="Markdown source">
-            {markdown}
+          <pre ref={rawRef} className="result-raw" tabIndex={0} aria-label="Markdown source">
+            {rawContent}
           </pre>
         )}
         {(view === 'preview' || view === 'split') && (
-          <div className="result-preview" tabIndex={0} aria-label="Rendered preview">
-            <MarkdownView markdown={markdown} />
+          <div ref={previewRef} className="result-preview" tabIndex={0} aria-label="Rendered preview">
+            {rendered ? <MarkdownView html={rendered.html} /> : <MarkdownView markdown={markdown} />}
           </div>
         )}
       </div>

@@ -50,6 +50,7 @@
 }
 
 .m2w-pane {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -155,4 +156,37 @@
   .m2w-name {
     max-width: none;
   }
+}
+
+/* Hidden copy of the editor text used to measure where each block starts */
+.m2w-mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  flex: none;
+  height: auto;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.m2w-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.m2w-sync input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
 }
