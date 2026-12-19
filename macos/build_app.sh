@@ -141,6 +141,8 @@ PYINSTALLER_ARGS=(
   --hidden-import=pdf3md.formatters
   --hidden-import=pdf3md.formatters.docx_formatter
   --hidden-import=pdf3md.formatters.docx_cleaners
+  --hidden-import=pdf3md.formatters.profile_manager
+  --hidden-import=pdf3md.formatters.profile_schema
   --add-data "$ROOT_DIR/pdf3md/dist:dist"
   --add-data "$ROOT_DIR/pdf3md/version.json:."
   --add-data "$ROOT_DIR/pdf3md/build_meta.json:."

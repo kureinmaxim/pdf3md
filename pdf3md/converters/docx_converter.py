@@ -56,7 +56,7 @@ def markdown_to_docx(
         )
 
         try:
-            apply_docx_formatting(temp_docx_path, profile)
+            apply_docx_formatting(temp_docx_path, profile, document_title=filename)
         except Exception as format_error:
             logger.warning(f"Post-processing DOCX formatting failed: {format_error}")
 

@@ -9,6 +9,8 @@ from typing import Dict, Any, List, Optional
 
 from .profile_schema import (
     DEFAULT_PROFILE,
+    PROFILE_SCHEMA_VERSION,
+    get_builtin_presets,
     validate_profile,
     merge_with_defaults,
     get_profile_template,
@@ -34,15 +36,37 @@ class ProfileManager:
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         logger.info(f"Profile storage directory: {self.storage_dir}")
 
-        # Ensure default profile exists
+        # Ensure default profile exists and matches current schema version
         self._ensure_default_profile()
+        # Seed built-in engineering/review presets if absent
+        self._ensure_builtin_presets()
 
     def _ensure_default_profile(self):
-        """Ensure the default profile file exists."""
+        """Ensure the default profile file exists and is up to date."""
         default_path = self.storage_dir / "default.json"
-        if not default_path.exists():
+        needs_write = not default_path.exists()
+        if not needs_write:
+            try:
+                with open(default_path, "r", encoding="utf-8") as f:
+                    existing = json.load(f)
+                if existing.get("version") != PROFILE_SCHEMA_VERSION:
+                    needs_write = True
+            except Exception:
+                needs_write = True
+
+        if needs_write:
             self.save_profile(DEFAULT_PROFILE, allow_overwrite=True, allow_default=True)
-            logger.info("Created default profile")
+            logger.info(
+                f"Initialized/updated default profile to version {PROFILE_SCHEMA_VERSION}"
+            )
+
+    def _ensure_builtin_presets(self):
+        """Seed curated built-in presets if not already present."""
+        for preset in get_builtin_presets():
+            name = preset["name"]
+            if not self.profile_exists(name):
+                self.save_profile(preset, allow_overwrite=False)
+                logger.info(f"Seeded built-in preset profile: {name}")
 
     def _get_profile_path(self, name: str) -> Path:
         """Get the file path for a profile.
@@ -116,8 +140,14 @@ class ProfileManager:
             except Exception as e:
                 logger.error(f"Error reading profile {profile_file}: {e}")
 
-        # Sort by name
-        profiles.sort(key=lambda p: p["name"])
+        # Sort with Default first, built-in presets next, then custom profiles alphabetically
+        builtin_order = {"default": 0, "research review": 1, "gost academic": 2}
+        profiles.sort(
+            key=lambda p: (
+                builtin_order.get(p["name"].strip().lower(), 100),
+                p["name"].lower(),
+            )
+        )
         return profiles
 
     def load_profile(self, name: str) -> Optional[Dict[str, Any]]:
